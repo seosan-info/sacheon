@@ -906,10 +906,13 @@ def event_ld(e: dict) -> dict:
 def build_guide_home(site: Site, tabs: list):
     path = "guide/"
     title = f"{site.label} 생활정보 총정리 — 야간병원·약국, 마트 휴무일, 놀이터·키즈카페, 아이랑 갈만한곳 | {site.label}"
+    tok = re.sub(r"[시군]$", "", site.label)
+    ev_own = len([e for e in site.events if str(e.get("region") or "").startswith(tok)])
+    ev_near = len(site.events) - ev_own
     desc = (
         f"{site.label} 시내버스 시간표·야간병원·소아과·아이랑 갈만한곳·축제·동네 할인까지 한 페이지에. 병의원·약국 {fmt(site.tabs['hospital'])}곳, "
         f"마트·편의 {fmt(site.tabs['mart'])}곳, 운동·체육 {fmt(site.tabs['sports'])}곳, 놀이터·키즈 {fmt(site.tabs['kids'])}곳, "
-        f"아이 나들이 {fmt(site.tabs['trip'])}곳, 축제·공연 {fmt(site.tabs['event'])}건, 할인 브랜드 {fmt(site.tabs['deal'])}곳을 이름·주소·전화와 함께 정리했습니다."
+        f"아이 나들이 {fmt(site.tabs['trip'])}곳, 축제·공연 {fmt(site.tabs['event'])}건(내 지역 {ev_own}·근교 {ev_near}), 할인 브랜드 {fmt(site.tabs['deal'])}곳을 이름·주소·전화와 함께 정리했습니다."
     )
     h1 = f"{site.label} 생활정보 전체 목록 — 병의원·마트·나들이·축제 한눈에"
     lead = (
@@ -920,7 +923,7 @@ def build_guide_home(site: Site, tabs: list):
     total = sum(site.tabs[k] for k in ("hospital", "mart", "sports", "kids", "trip"))
     body = [f'<ul class="sum">']
     body.append(f'<li>병의원·약국 <b>{fmt(site.tabs["hospital"])}곳</b> · 마트·편의 <b>{fmt(site.tabs["mart"])}곳</b> · 운동·체육 <b>{fmt(site.tabs["sports"])}곳</b> · 놀이터·키즈 <b>{fmt(site.tabs["kids"])}곳</b></li>')
-    body.append(f'<li>아이 나들이 <b>{fmt(site.tabs["trip"])}곳</b> (차로 3시간 안) · 축제·공연·전시 <b>{fmt(site.tabs["event"])}건</b> · 할인 브랜드 <b>{fmt(site.tabs["deal"])}개</b></li>')
+    body.append(f'<li>아이 나들이 <b>{fmt(site.tabs["trip"])}곳</b> (차로 3시간 안) · 축제·공연·전시 <b>{fmt(site.tabs["event"])}건</b>(내 지역 {ev_own}·근교 {ev_near}) · 할인 브랜드 <b>{fmt(site.tabs["deal"])}개</b></li>')
     body.append("</ul>")
     body.append(f'<p class="note">사이트에 수록된 장소·행사 <b>{fmt(total)}곳</b>을 주제별로 나눠 정리했습니다. 목록을 누르면 이름·주소·전화·영업시간까지 한 번에 볼 수 있습니다.</p>')
     body.append("<h2>주제별 목록</h2>")
@@ -1101,9 +1104,15 @@ def build_kids_page(site: Site, tabs: list):
     title = f"{site.label} 키즈카페·실내놀이터·공원·물놀이장 ({fmt(len(items))}곳) | {site.label} 생활정보"
     n_play = len([p for p in items if p.get("g") == "park_play"])
     n_kids = len([p for p in items if p.get("g") == "park_kids"])
-    desc = (f"{site.label} 키즈카페·실내놀이터 {fmt(n_kids)}곳과 근린공원·놀이터 {fmt(n_play)}곳, 모두 {fmt(len(items))}곳의 위치·운영시간·이용 정보를 정리했습니다.")
+    desc = ((f"{site.label} 키즈카페·실내놀이터 {fmt(n_kids)}곳과 근린공원·놀이터 {fmt(n_play)}곳, 모두 {fmt(len(items))}곳의 위치·운영시간·이용 정보를 정리했습니다.")
+            if n_kids else
+            (f"{site.label} 근린공원·놀이터 {fmt(n_play)}곳의 위치·운영시간·이용 정보를 정리했습니다. "
+             f"키즈카페·실내놀이터는 확인된 자료가 없어 아직 넣지 못했습니다."))
     h1 = f"{site.label} 놀이터·키즈카페 전체 목록 ({fmt(len(items))}곳)"
-    lead = f"{site.label}에서 아이와 갈 근린공원·놀이터 {fmt(n_play)}곳과 키즈카페·실내놀이터 {fmt(n_kids)}곳입니다."
+    lead = ((f"{site.label}에서 아이와 갈 근린공원·놀이터 {fmt(n_play)}곳과 키즈카페·실내놀이터 {fmt(n_kids)}곳입니다.")
+            if n_kids else
+            (f"{site.label}에서 아이와 갈 근린공원·놀이터 {fmt(n_play)}곳입니다. "
+             f"키즈카페·실내놀이터는 확인된 자료가 없어 아직 넣지 못했습니다."))
     body = []
     body.append(dong_chips(site, items, "../dong/"))
     for gname, arr in by_g(items).items():
@@ -1211,12 +1220,16 @@ def build_event_page(site: Site, tabs: list):
     n_fest = len([e for e in items if e.get("tlabel") == "축제·행사"])
     n_perf = len([e for e in items if e.get("tlabel") == "공연"])
     n_exh = len([e for e in items if e.get("tlabel") == "전시"])
-    title = f"{site.label} 이번 주 축제·주말 행사·어린이 공연 {fmt(len(items))}건 ({span}) | {site.label} 생활정보"
-    desc = (f"{site.label} 이번 주 축제·주말 행사 {n_fest}건, 어린이 공연 {n_perf}건, 전시 {n_exh}건을 월별로 정리했습니다. "
-            f"기간·장소·시간·요금을 함께 적었습니다.")
-    h1 = f"{site.label} 근처 축제·공연·전시 {fmt(len(items))}건"
-    lead = (f"{site.label}에서 가까운 축제·행사 {n_fest}건, 공연 {n_perf}건, 전시 {n_exh}건입니다. "
-            f"월별로 묶어 기간·장소·시간·요금을 적었습니다.")
+    # 내 지역 행사와 근교 행사를 나눠 적는다 — 2026-12-13 도담 검증 보완
+    tok = re.sub(r"[시군]$", "", site.label)
+    own = len([e for e in items if str(e.get("region") or "").startswith(tok)])
+    near = len(items) - own
+    title = f"{site.label} 축제·주말 행사·어린이 공연 {fmt(len(items))}건 (내 지역 {own}·근교 {near}, {span}) | {site.label} 생활정보"
+    desc = (f"{site.label} 안에서 열리는 행사 {own}건과 차로 2시간 안 근교 {near}건, 모두 {fmt(len(items))}건을 월별로 정리했습니다. "
+            f"축제·행사 {n_fest}건, 공연 {n_perf}건, 전시 {n_exh}건이며 기간·장소·시간·요금을 함께 적었습니다.")
+    h1 = f"{site.label} 근처 축제·공연·전시 {fmt(len(items))}건 (내 지역 {own}·근교 {near})"
+    lead = (f"{site.label} 안에서 열리는 행사 {own}건과 차로 2시간 안 근교 행사 {near}건입니다. "
+            f"축제·행사 {n_fest}건, 공연 {n_perf}건, 전시 {n_exh}건을 월별로 묶어 기간·장소·시간·요금을 적었습니다.")
     body = []
     order = list(months) if months else []
     seen = set()
@@ -1478,15 +1491,17 @@ def build_dong_index_summary(site: Site):
     pop = rule.get("pop") or {}
     min_pop = int(rule.get("min_pop") or 0)
     tot = sum(len(d["places"]) + len(d["parks"]) + len(d["trips"]) for d in dongs.values())
-    title = f"{site.label} 읍·면별 생활정보 현황 {fmt(n)}곳 — 병원·약국·마트·놀이터 | {site.label} 생활정보"
-    desc = (f"{site.label} {n}개 읍·면별로 병의원·약국·마트·편의점·운동시설·놀이터·키즈카페와 아이 나들이 수록 현황을 정리했습니다. "
+    # 행정구역 이름에 '동'이 섞여 있으면(법정동) '읍·면'이라고만 쓰면 틀린다 — 2026-12-13 도담 검증 보완
+    dong_word = "법정동·읍·면" if any(str(nm).endswith("동") for nm in dongs) else "읍·면"
+    title = f"{site.label} {dong_word}별 생활정보 현황 {fmt(n)}곳 — 병원·약국·마트·놀이터 | {site.label} 생활정보"
+    desc = (f"{site.label} {n}개 {dong_word}별로 병의원·약국·마트·편의점·운동시설·놀이터·키즈카페와 아이 나들이 수록 현황을 정리했습니다. "
             f"수록 장소 {fmt(tot)}곳. 동네 이름과 인구, 시설 수를 한 번에 볼 수 있습니다.")
-    h1 = f"{site.label} 읍·면별 생활정보 현황 ({fmt(n)}개 읍·면)"
-    lead = (f"{site.label}{josa(site.label, '은', '는')} 읍·면마다 인구가 적어 동네별 페이지를 따로 만들지 않고, "
-            f"이 한 장에 읍·면별 수록 현황을 모았습니다. 동네 이름으로 찾아오셨다면 아래 표에서 규모를 확인하고 "
+    h1 = f"{site.label} {dong_word}별 생활정보 현황 ({fmt(n)}곳)"
+    lead = (f"{site.label}{josa(site.label, '을', '를')} {dong_word} 단위로 나눠, 그 동네에 있는 병의원·약국·마트·편의점·운동시설·놀이터·키즈카페와 "
+            f"아이 나들이 수록 현황을 한 장에 모았습니다. 수록 장소 {fmt(tot)}곳. 동네 이름으로 찾아오셨다면 아래에서 규모를 확인하고 "
             f"<a href='../'>생활정보 가이드</a>에서 전체 목록을 보세요.")
-    body = ['<h2>읍·면별 현황</h2>',
-            '<p class="note">수록 장소가 많은 읍·면부터 적었습니다. 인구는 주민등록 기준(2026년 10월 법정동·읍면, 사천시 전체 107,897명)입니다.</p>']
+    body = [f'<h2>{dong_word}별 현황</h2>',
+            f'<p class="note">수록 장소가 많은 {dong_word}부터 적었습니다. 인구는 주민등록 기준(2026년 10월 법정동·읍면, 사천시 전체 107,897명)입니다.</p>']
     rows = []
     order = sorted(dongs.items(), key=lambda kv: (-(len(kv[1]["places"]) + len(kv[1]["parks"]) + len(kv[1]["trips"])), kv[0]))
     for nm, d in order:
@@ -1510,13 +1525,13 @@ def build_dong_index_summary(site: Site):
         rows.append(f"<li><p class=\"nm\">{esc(nm)}</p><p class=\"meta\">{esc(meta)}</p></li>")
     body.append('<ul class="list">' + "\n".join(rows) + "</ul>")
     if min_pop:
-        body.append(f'<p class="note">읍·면별 개별 페이지는 인구 {fmt(min_pop)}명 이상이고 병의원·약국이 5곳 이상인 곳만 만들고 있습니다. '
-                    f'{site.label}는 모든 읍·면이 이 기준에 못 미쳐 이 현황 페이지 하나로 묶었습니다. '
+        body.append(f'<p class="note">{dong_word}별 개별 페이지는 인구 {fmt(min_pop)}명 이상이고 병의원·약국이 5곳 이상인 곳만 만들고 있습니다. '
+                    f'{site.label}는 모든 {dong_word}이 이 기준에 못 미쳐 이 현황 페이지 하나로 묶었습니다. '
                     f'병의원·약국·마트·놀이터 전체 목록은 <a href="../hospital/">병의원·약국</a>, <a href="../mart/">마트·편의</a>, '
                     f'<a href="../kids/">놀이터·키즈</a> 가이드에서 보실 수 있습니다.</p>')
     ld = [
         breadcrumb_ld(site, [(f"{site.label} 생활정보", site.base), ("생활정보 가이드", site.base + "guide/"),
-                             ("읍·면별 현황", site.base + path)]),
+                             (f"{dong_word}별 현황", site.base + path)]),
         {
             "@context": "https://schema.org",
             "@type": "CollectionPage",
